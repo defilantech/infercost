@@ -4,6 +4,34 @@ entries:
   - annotations:
       helm.sh/resource-policy: keep
     apiVersion: v2
+    appVersion: 0.7.0
+    created: "2026-12-17T23:16:41.838832597Z"
+    description: A Helm chart for InferCost - Kubernetes-native cost intelligence
+      for on-premises AI inference
+    digest: c1bb9170bc9c9dd211931d9e6e875e7db671f5e68e646455994fe683ff64f2c6
+    home: https://infercost.ai
+    keywords:
+    - finops
+    - cost
+    - inference
+    - gpu
+    - kubernetes
+    - operator
+    - ai
+    - prometheus
+    maintainers:
+    - email: contact@defilan.com
+      name: Chris Maher
+    name: infercost
+    sources:
+    - https://github.com/defilantech/infercost
+    type: application
+    urls:
+    - https://github.com/defilantech/infercost/releases/download/infercost-0.7.0/infercost-0.7.0.tgz
+    version: 0.7.0
+  - annotations:
+      helm.sh/resource-policy: keep
+    apiVersion: v2
     appVersion: 0.6.0
     created: "2026-10-02T00:52:06.562146991Z"
     description: A Helm chart for InferCost - Kubernetes-native cost intelligence
@@ -169,4 +197,4 @@ entries:
     urls:
     - https://github.com/defilantech/infercost/releases/download/v0.1.0/infercost-0.1.0.tgz
     version: 0.1.0
-generated: "2026-10-02T00:52:06.562171367Z"
+generated: "2026-12-17T23:16:41.838857466Z"
