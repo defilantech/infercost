@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.0](https://github.com/defilantech/infercost/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+
+### Features
+
+* **ci:** add cloud-pricing freshness validation and refresh catalog ([#123](https://github.com/defilantech/infercost/issues/123)) ([c2d0c74](https://github.com/defilantech/infercost/commit/c2d0c7459af06d71247362226c384dcc00caf212)), refs [#84](https://github.com/defilantech/infercost/issues/84)
+* model fixed facility costs in CostProfile ([#107](https://github.com/defilantech/infercost/issues/107)) ([f9d5d40](https://github.com/defilantech/infercost/commit/f9d5d401f377327d5a33fb83459d9a0b08445f48))
+* **ui:** embed read-only web dashboard as default surface ([#124](https://github.com/defilantech/infercost/issues/124)) ([9627941](https://github.com/defilantech/infercost/commit/9627941ff45ba32e8366fb1b172ecc12e6432eb9)), refs [#82](https://github.com/defilantech/infercost/issues/82)
+
+
+### Bug Fixes
+
+* **chart:** complete the controller RBAC (tokenbudgets, leader-election Role) ([#117](https://github.com/defilantech/infercost/issues/117)) ([b8dd219](https://github.com/defilantech/infercost/commit/b8dd21967a0167841b7ec4b6c7bee78153088aca))
+* **chart:** make a persistent sampleStore usable (fsGroup + Recreate strategy) ([#118](https://github.com/defilantech/infercost/issues/118)) ([ca454b2](https://github.com/defilantech/infercost/commit/ca454b281a19e8d6ecd90ff47bcb70f2e994694f))
+* project a month at 8760/12 hours so facility charges round-trip ([#111](https://github.com/defilantech/infercost/issues/111)) ([9152e36](https://github.com/defilantech/infercost/commit/9152e36b920af29cf071e0e2b89775a4df433bf9)), refs [#110](https://github.com/defilantech/infercost/issues/110)
+
+
+### Documentation
+
+* align README roadmap/quickstart and harden .gitignore ([#122](https://github.com/defilantech/infercost/issues/122)) ([bd54794](https://github.com/defilantech/infercost/commit/bd5479462c970dbef6f33735f129a297a63c1d53)), refs [#83](https://github.com/defilantech/infercost/issues/83)
+
 ## [0.6.0](https://github.com/defilantech/infercost/compare/v0.5.0...v0.6.0) (2026-10-02)
 
 
