@@ -28,11 +28,11 @@ InferCost sits at the intersection, combining hardware economics with token-leve
 
 ## What InferCost Does
 
-One controller pod. No external database or UI to host. Plugs into infrastructure you already run.
+One controller pod. No external database to host. Ships with an embedded read-only web dashboard and plugs into infrastructure you already run.
 
 ```
 token_cost = (GPU_amortization + facility + electricity x power_draw x PUE) / tokens_per_hour
-  -> attributed per team and per user
+  -> attributed per team (namespace) and per model
     -> compared against what OpenAI, Anthropic, or Google would charge
 ```
 
@@ -45,6 +45,7 @@ token_cost = (GPU_amortization + facility + electricity x power_draw x PUE) / to
 - **Cloud comparison**: Shows what the same tokens would cost on OpenAI, Anthropic, or Google, with verified pricing and honest results (including when cloud is cheaper)
 - **Per-team attribution**: Costs broken down by Kubernetes namespace with zero configuration
 - **Prometheus metrics**: 12 gauges scrapeable by any monitoring tool, not locked to Grafana
+- **Built-in web dashboard**: Embedded read-only UI served at `/` on the API port (`8092`) with zero external dependencies
 - **REST API**: Programmatic access to cost data for custom dashboards, bots, and integrations
 - **CLI**: `infercost status`, `infercost compare`, `infercost budget`, `infercost export focus` for terminal analysis, budget monitoring, and FOCUS-compatible CSV export
 - **FOCUS-compatible export**: Drop InferCost data into Kubecost, Cloudability, or any FOCUS-aware BI pipeline. See [docs/focus-export.md](docs/focus-export.md).
@@ -180,8 +181,7 @@ InferCost runs as a single controller pod. It reads from data sources you alread
 |--------|-----------------|
 | DCGM Exporter | GPU power draw in watts (real-time) |
 | llama.cpp / vLLM | Token counts per inference pod |
-| CostProfile CRD | Hardware purchase price, amortization, electricity rate |
-| LiteLLM PostgreSQL | Per-user token attribution (optional) |
+| CostProfile CRD | Hardware purchase price, amortization, facility charges, electricity rate |
 
 **Per-pod backend selection**: InferCost looks at annotations on each inference pod to decide which /metrics parser to use. Default is llama.cpp for backwards compatibility.
 

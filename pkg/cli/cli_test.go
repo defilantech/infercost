@@ -95,7 +95,7 @@ func TestNewRootCommand_SubcommandTree(t *testing.T) {
 		"status":  false,
 		"compare": false,
 		"budget":  false,
-		"users":   false,
+		"export":  false,
 		"version": false,
 	}
 
@@ -338,73 +338,6 @@ func TestNewBudgetCommand_Flags(t *testing.T) {
 	}
 }
 
-func TestNewUsersCommand_HasRunE(t *testing.T) {
-	cmd := NewUsersCommand()
-	if cmd.RunE == nil {
-		t.Error("users command should have RunE set")
-	}
-}
-
-func TestNewUsersCommand_Flags(t *testing.T) {
-	cmd := NewUsersCommand()
-
-	if cmd.Use != "users" {
-		t.Errorf("Use = %q, want %q", cmd.Use, "users")
-	}
-	if cmd.Short != "Show per-user inference cost attribution" {
-		t.Errorf("Short = %q, want %q", cmd.Short, "Show per-user inference cost attribution")
-	}
-
-	nsFlag := cmd.Flags().Lookup("namespace")
-	if nsFlag == nil {
-		t.Fatal("expected --namespace flag to exist")
-	}
-	if nsFlag.Shorthand != "n" {
-		t.Errorf("namespace shorthand = %q, want %q", nsFlag.Shorthand, "n")
-	}
-
-	topFlag := cmd.Flags().Lookup("top")
-	if topFlag == nil {
-		t.Fatal("expected --top flag to exist")
-	}
-	if topFlag.DefValue != "10" {
-		t.Errorf("top default = %q, want %q", topFlag.DefValue, "10")
-	}
-}
-
-func TestUsersCommand_Output(t *testing.T) {
-	cmd := NewRootCommand()
-
-	origStdout := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("failed to create pipe: %v", err)
-	}
-	os.Stdout = w
-
-	cmd.SetArgs([]string{"users"})
-	if err := cmd.Execute(); err != nil {
-		os.Stdout = origStdout
-		t.Fatalf("users command returned error: %v", err)
-	}
-
-	_ = w.Close()
-	os.Stdout = origStdout
-
-	var captured bytes.Buffer
-	if _, err := captured.ReadFrom(r); err != nil {
-		t.Fatalf("failed to read captured output: %v", err)
-	}
-
-	output := captured.String()
-	if !contains(output, "LiteLLM integration") {
-		t.Errorf("expected output to mention LiteLLM integration, got: %q", output)
-	}
-	if !contains(output, "infercost.ai/docs/litellm") {
-		t.Errorf("expected output to contain docs URL, got: %q", output)
-	}
-}
-
 func TestBudgetCommand_HelpDoesNotError(t *testing.T) {
 	cmd := NewRootCommand()
 	cmd.SetArgs([]string{"budget", "--help"})
@@ -414,18 +347,6 @@ func TestBudgetCommand_HelpDoesNotError(t *testing.T) {
 
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("budget --help should not error: %v", err)
-	}
-}
-
-func TestUsersCommand_HelpDoesNotError(t *testing.T) {
-	cmd := NewRootCommand()
-	cmd.SetArgs([]string{"users", "--help"})
-	buf := new(bytes.Buffer)
-	cmd.SetOut(buf)
-	cmd.SetErr(buf)
-
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("users --help should not error: %v", err)
 	}
 }
 
@@ -508,19 +429,6 @@ func TestBudgetStatus(t *testing.T) {
 			}
 		})
 	}
-}
-
-func contains(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(s) > 0 && containsSubstr(s, substr))
-}
-
-func containsSubstr(s, substr string) bool {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
 }
 
 func TestNewK8sClient_NoKubeconfig(t *testing.T) {
