@@ -46,7 +46,7 @@ token_cost = (GPU_amortization + facility + electricity x power_draw x PUE) / to
 - **Per-team attribution**: Costs broken down by Kubernetes namespace with zero configuration
 - **Prometheus metrics**: 12 gauges scrapeable by any monitoring tool, not locked to Grafana
 - **REST API**: Programmatic access to cost data for custom dashboards, bots, and integrations
-- **CLI**: `infercost status`, `infercost compare`, `infercost export focus` for terminal analysis and FOCUS-compatible CSV export
+- **CLI**: `infercost status`, `infercost compare`, `infercost budget`, `infercost export focus` for terminal analysis, budget monitoring, and FOCUS-compatible CSV export
 - **FOCUS-compatible export**: Drop InferCost data into Kubecost, Cloudability, or any FOCUS-aware BI pipeline. See [docs/focus-export.md](docs/focus-export.md).
 - **Pre-built Grafana dashboard**: Ships as JSON, auto-provisionable via sidecar
 - **Durable sample history**: Optional local bbolt-backed store (`--data-dir`)
@@ -65,9 +65,14 @@ token_cost = (GPU_amortization + facility + electricity x power_draw x PUE) / to
 ### Install CRDs and Controller
 
 ```bash
-# Install CRDs
+# Install via Helm (recommended — installs CRDs and controller)
+helm repo add infercost https://defilantech.github.io/infercost
+helm install infercost infercost/infercost --namespace infercost-system --create-namespace
+
+# Or install CRDs standalone
 kubectl apply -f https://raw.githubusercontent.com/defilantech/infercost/main/config/crd/bases/finops.infercost.ai_costprofiles.yaml
 kubectl apply -f https://raw.githubusercontent.com/defilantech/infercost/main/config/crd/bases/finops.infercost.ai_usagereports.yaml
+kubectl apply -f https://raw.githubusercontent.com/defilantech/infercost/main/config/crd/bases/finops.infercost.ai_tokenbudgets.yaml
 ```
 
 ### Declare Your Hardware Economics
@@ -116,7 +121,7 @@ INFRASTRUCTURE COSTS
 PROFILE         GPU MODEL         GPUs  $/HOUR   AMORT    ELEC     POWER    AGE
 my-gpu-cluster  NVIDIA H100 SXM5  8     $1.2400  $1.0700  $0.1700  2400W    5m
 
-  my-gpu-cluster projected: $893/month, $10,862/year
+  my-gpu-cluster projected: $905/month, $10,862/year
 
 INFERENCE MODELS
 ================
@@ -140,7 +145,7 @@ $ curl http://localhost:8092/api/v1/costs/current
   "gpuModel": "NVIDIA H100 SXM5",
   "hourlyCostUSD": 1.24,
   "powerDrawWatts": 2400,
-  "monthlyProjectedUSD": 893.00
+  "monthlyProjectedUSD": 905.20
 }
 
 $ curl http://localhost:8092/api/v1/compare
@@ -212,7 +217,7 @@ metadata:
 |-----|---------|
 | **CostProfile** | Declares hardware economics for a node or pool: GPU model, purchase price, amortization period, electricity rate, PUE factor |
 | **UsageReport** | Auto-populated cost reports with per-model and per-namespace breakdowns, plus cloud comparison data |
-| **TokenBudget** | Per-namespace spend limits with alert thresholds *(coming soon)* |
+| **TokenBudget** | Per-namespace spend limits with alert thresholds and PrometheusRule generation |
 
 ## Roadmap
 
@@ -220,10 +225,10 @@ metadata:
 |-------|--------|-------------|
 | **Observe** | Live | Cost-per-token, GPU power tracking, efficiency metrics |
 | **Report** | Live | Per-team/model attribution, cloud comparison, UsageReport CRDs |
-| **Alert** | Coming Soon | Budget thresholds, anomaly detection via Alertmanager |
+| **Alert** | Live | Per-namespace budget thresholds and PrometheusRule alerts via TokenBudget |
 | **Enforce** | Planned | Rate-limit over-budget teams, graceful model degradation |
 | **Optimize** | Planned | Model switching recommendations, scale-down scheduling |
-| **Comply** | Planned | Audit log export (EU AI Act, SOC 2), FOCUS spec compatible |
+| **Comply** | Partial | FOCUS-compatible CSV export (live); audit log export for EU AI Act / SOC 2 (planned) |
 
 ## Cloud Pricing
 
