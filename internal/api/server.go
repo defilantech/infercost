@@ -40,6 +40,7 @@ func NewServer(addr string, store *Store) *Server {
 	mux.HandleFunc("GET /api/v1/budgets", s.handleBudgets)
 	mux.HandleFunc("GET /api/v1/status", s.handleStatus)
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
+	registerUI(mux)
 
 	return s
 }

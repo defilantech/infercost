@@ -95,13 +95,13 @@ metal:
   # Setup: install the LLMKube Metal Agent with --apple-power-enabled and the
   # NOPASSWD sudoers entry from deployment/macos/sudoers.d/llmkube-powermetrics.
 
-# REST API configuration
+# Built-in Read-Only Web Dashboard & REST API configuration
 api:
-  # Enable the InferCost REST API server
+  # Enable the InferCost HTTP server (serves both the embedded web UI at / and REST API at /api/v1/*)
   enabled: true
-  # Port for the API server
+  # Port for the dashboard and API server
   port: 8092
-  # Service type for the API
+  # Service type for the dashboard/API
   service:
     type: ClusterIP
     annotations: {}
