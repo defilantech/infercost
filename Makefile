@@ -57,6 +57,16 @@ chart-crds: manifests ## Sync the Helm chart's bundled CRDs from config/crd/base
 	done
 	@echo "✅ Chart CRDs sync'd. Run 'helm lint charts/infercost' to verify."
 
+.PHONY: sync-pricing
+sync-pricing: ## Sync config/pricing/cloud-pricing.yaml to the embedded binary copy and Helm chart copy.
+	cp config/pricing/cloud-pricing.yaml internal/calculator/bundled-cloud-pricing.yaml
+	cp config/pricing/cloud-pricing.yaml charts/infercost/pricing/cloud-pricing.yaml
+	@echo "✅ Pricing catalog sync'd to embedded and chart copies."
+
+.PHONY: check-pricing-freshness
+check-pricing-freshness: ## Verify cloud-pricing.yaml is valid, synced, and verified within the last 30 days.
+	go run ./hack/checkpricing --max-age-days=30
+
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
 	"$(CONTROLLER_GEN)" object:headerFile="hack/boilerplate.go.txt" paths="./..."

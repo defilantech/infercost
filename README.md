@@ -232,7 +232,7 @@ metadata:
 
 ## Cloud Pricing
 
-InferCost ships with verified list prices for 9 models across OpenAI, Anthropic, and Google (last verified: 2026-03-21). Prices are configurable via `config/pricing/cloud-pricing.yaml`.
+InferCost ships with verified list prices for 9 models across OpenAI, Anthropic, and Google (last verified: 2026-12-17). Prices are configurable via `config/pricing/cloud-pricing.yaml`.
 
 Cloud comparison is honest. When cloud is cheaper than on-prem, InferCost shows negative savings. This helps you make informed decisions about which workloads belong on-prem vs. cloud.
 
