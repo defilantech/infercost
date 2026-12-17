@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestEmbeddedPricingMatchesCanonical guards against drift between the
@@ -30,8 +31,29 @@ func TestEmbeddedPricingMatchesCanonical(t *testing.T) {
 	}
 	if !bytes.Equal(canonicalBytes, pricingYAML) {
 		t.Fatalf("embedded pricing catalog (internal/calculator/bundled-cloud-pricing.yaml) has drifted from %s. "+
-			"The canonical file is config/pricing/cloud-pricing.yaml. Run: cp config/pricing/cloud-pricing.yaml internal/calculator/bundled-cloud-pricing.yaml",
+			"The canonical file is config/pricing/cloud-pricing.yaml. Run: make sync-pricing",
 			canonical)
+	}
+}
+
+func TestChartPricingMatchesCanonical(t *testing.T) {
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	canonical := filepath.Join(wd, "..", "..", "config", "pricing", "cloud-pricing.yaml")
+	canonicalBytes, err := os.ReadFile(canonical)
+	if err != nil {
+		t.Fatalf("reading canonical pricing file %s: %v", canonical, err)
+	}
+	chartFile := filepath.Join(wd, "..", "..", "charts", "infercost", "pricing", "cloud-pricing.yaml")
+	chartBytes, err := os.ReadFile(chartFile)
+	if err != nil {
+		t.Fatalf("reading chart pricing file %s: %v", chartFile, err)
+	}
+	if !bytes.Equal(canonicalBytes, chartBytes) {
+		t.Fatalf("chart pricing catalog (%s) has drifted from %s. Run: make sync-pricing",
+			chartFile, canonical)
 	}
 }
 
@@ -156,5 +178,61 @@ func TestSetOverrideCloudPricing(t *testing.T) {
 		if e.Provider == "LocalLab" {
 			t.Error("override still present after clear")
 		}
+	}
+}
+
+func TestActivePricingCatalog(t *testing.T) {
+	t.Cleanup(func() { SetOverrideCloudPricing(nil) })
+
+	def := ActivePricingCatalog()
+	if def.LastVerified == "" || len(def.Sources) == 0 {
+		t.Fatalf("expected embedded catalog metadata, got %+v", def)
+	}
+
+	override := &PricingCatalog{
+		LastVerified: "2026-12-01",
+		Sources:      map[string]string{"Custom": "https://example.com"},
+		Providers: []providerWithPrice{
+			{Provider: "Custom", Models: []modelPricing{
+				{Model: "m1", InputPerMillion: 1, OutputPerMillion: 2},
+			}},
+		},
+	}
+	SetOverrideCloudPricing(override)
+
+	active := ActivePricingCatalog()
+	if active.LastVerified != "2026-12-01" || active.Sources["Custom"] != "https://example.com" {
+		t.Errorf("ActivePricingCatalog did not return override, got %+v", active)
+	}
+}
+
+func TestPricingCatalog_CheckFreshness(t *testing.T) {
+	now := time.Date(2026, 12, 17, 15, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name         string
+		lastVerified string
+		wantErr      bool
+	}{
+		{name: "today is fresh", lastVerified: "2026-12-17", wantErr: false},
+		{name: "exactly 30 days ago is fresh", lastVerified: "2026-11-17", wantErr: false},
+		{name: "31 days ago is stale", lastVerified: "2026-11-16", wantErr: true},
+		{name: "months old is stale", lastVerified: "2026-03-21", wantErr: true},
+		{name: "empty date fails", lastVerified: "", wantErr: true},
+		{name: "malformed date fails", lastVerified: "12/17/2026", wantErr: true},
+		{name: "far future date fails", lastVerified: "2026-12-25", wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := PricingCatalog{LastVerified: tc.lastVerified}
+			err := c.CheckFreshness(now, DefaultMaxPricingAge)
+			if tc.wantErr && err == nil {
+				t.Errorf("CheckFreshness(%q) = nil, want error", tc.lastVerified)
+			}
+			if !tc.wantErr && err != nil {
+				t.Errorf("CheckFreshness(%q) = %v, want nil", tc.lastVerified, err)
+			}
+		})
 	}
 }

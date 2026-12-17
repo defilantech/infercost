@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/defilantech/infercost/internal/calculator"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 )
 
@@ -119,16 +120,13 @@ func (s *Server) handleModels(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleCompare(w http.ResponseWriter, _ *http.Request) {
 	comparisons := s.store.GetComparisons()
 	cost := s.store.GetCostData()
+	catalog := calculator.ActivePricingCatalog()
 
 	response := map[string]any{
-		"comparisons": comparisons,
-		"pricingSources": map[string]string{
-			"OpenAI":    "https://developers.openai.com/api/docs/pricing",
-			"Anthropic": "https://platform.claude.com/docs/en/about-claude/pricing",
-			"Google":    "https://ai.google.dev/gemini-api/docs/pricing",
-		},
-		"lastVerified": "2026-03-21",
-		"disclaimer":   "Cloud pricing shown is list price. Does not reflect negotiated enterprise rates or batch discounts.",
+		"comparisons":    comparisons,
+		"pricingSources": catalog.Sources,
+		"lastVerified":   catalog.LastVerified,
+		"disclaimer":     "Cloud pricing shown is list price. Does not reflect negotiated enterprise rates or batch discounts.",
 	}
 
 	if cost != nil {

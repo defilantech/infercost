@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"sigs.k8s.io/yaml"
 )
@@ -143,6 +144,59 @@ func (c *PricingCatalog) Validate() error {
 	return nil
 }
 
+// DefaultMaxPricingAge is the maximum allowed age for the shipped cloud pricing
+// catalog's lastVerified date before CI flags it as stale.
+const DefaultMaxPricingAge = 30 * 24 * time.Hour
+
+// CheckFreshness verifies that LastVerified is a valid YYYY-MM-DD date, is not
+// more than 24 hours in the future (allowing for timezone skew), and is no
+// older than maxAge relative to now.
+func (c *PricingCatalog) CheckFreshness(now time.Time, maxAge time.Duration) error {
+	if strings.TrimSpace(c.LastVerified) == "" {
+		return fmt.Errorf("cloud pricing catalog is missing lastVerified date (YYYY-MM-DD)")
+	}
+	verified, err := time.Parse(time.DateOnly, strings.TrimSpace(c.LastVerified))
+	if err != nil {
+		return fmt.Errorf("cloud pricing catalog lastVerified %q is not a valid YYYY-MM-DD date: %w", c.LastVerified, err)
+	}
+	nowUTC := now.UTC()
+	if verified.After(nowUTC.Add(24 * time.Hour)) {
+		return fmt.Errorf("cloud pricing catalog lastVerified %s is in the future (today is %s)",
+			c.LastVerified, nowUTC.Format(time.DateOnly))
+	}
+	// Compare date-to-date in UTC so a catalog verified maxAge days ago passes
+	// for the entire final day regardless of time-of-day.
+	todayUTC := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day(), 0, 0, 0, 0, time.UTC)
+	age := todayUTC.Sub(verified)
+	if age > maxAge {
+		days := int(age.Hours() / 24)
+		maxDays := int(maxAge.Hours() / 24)
+		return fmt.Errorf(
+			"cloud pricing catalog is stale: lastVerified=%s (%d days old, max %d days). "+
+				"Refresh config/pricing/cloud-pricing.yaml and run 'make sync-pricing' (see docs/pricing-refresh.md)",
+			c.LastVerified, days, maxDays,
+		)
+	}
+	return nil
+}
+
+// ActivePricingCatalog returns the active PricingCatalog, preferring the
+// operator override (set via SetOverrideCloudPricing) and falling back to the
+// embedded default catalog.
+func ActivePricingCatalog() PricingCatalog {
+	overrideMu.RLock()
+	override := overrideCatalog
+	overrideMu.RUnlock()
+	if override != nil {
+		return *override
+	}
+	c, err := DefaultCloudPricingCatalog()
+	if err != nil {
+		panic(fmt.Sprintf("embedded cloud pricing catalog is malformed: %v", err))
+	}
+	return c
+}
+
 // DefaultCloudPricing returns the flat CloudPricing slice used by
 // CompareToCloud. It prefers the operator override (set via
 // SetOverrideCloudPricing) and falls back to the embedded catalog.
@@ -152,15 +206,6 @@ func (c *PricingCatalog) Validate() error {
 // When the embedded YAML is malformed the function panics, which surfaces the
 // mistake during CI rather than silently returning zero pricing.
 func DefaultCloudPricing() []CloudPricing {
-	overrideMu.RLock()
-	override := overrideCatalog
-	overrideMu.RUnlock()
-	if override != nil {
-		return override.Flatten()
-	}
-	c, err := DefaultCloudPricingCatalog()
-	if err != nil {
-		panic(fmt.Sprintf("embedded cloud pricing catalog is malformed: %v", err))
-	}
+	c := ActivePricingCatalog()
 	return c.Flatten()
 }

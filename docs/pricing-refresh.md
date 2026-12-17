@@ -6,11 +6,11 @@ of truth. It is embedded into the controller binary at build time and is also
 shipped inside the Helm chart so operators can mount it as a ConfigMap and
 edit in place.
 
-**When to refresh**: any time a provider changes list pricing. Cloud providers
-adjust prices on their own schedule — sometimes quarterly, sometimes more
-often. If the `lastVerified` date on the file is older than ~3 months, open a
-refresh PR even if nothing has visibly changed (confirming "no change since X"
-is still useful).
+**When to refresh**: any time a provider changes list pricing, and at least once
+every 30 days. CI runs `make check-pricing-freshness` (`.github/workflows/pricing-freshness.yml`)
+and fails when `lastVerified` is older than 30 days. Even if no provider changed
+list prices, confirming "no change since X" and bumping `lastVerified` keeps the
+comparison numbers trustworthy.
 
 ## Refresh procedure
 
@@ -26,30 +26,29 @@ is still useful).
    - Remove deprecated / EOL models only when the provider has formally
      retired the API endpoint, not just announced a deprecation.
 
-3. Sync the embedded copy. The controller binary embeds a byte-identical copy
-   at `internal/calculator/bundled-cloud-pricing.yaml` so the CLI and the
-   controller never disagree with what's on disk. A test enforces this.
+3. Sync the embedded Go binary copy and the Helm chart copy in one command:
 
    ```bash
-   cp config/pricing/cloud-pricing.yaml internal/calculator/bundled-cloud-pricing.yaml
+   make sync-pricing
    ```
 
-4. Sync the Helm chart copy. Same reason — the chart ships the file as a
-   ConfigMap default, so it must match what's embedded in the image.
+   This copies `config/pricing/cloud-pricing.yaml` to both:
+   - `internal/calculator/bundled-cloud-pricing.yaml`
+   - `charts/infercost/pricing/cloud-pricing.yaml`
+
+4. Validate freshness, sync, and tests:
 
    ```bash
-   cp config/pricing/cloud-pricing.yaml charts/infercost/pricing/cloud-pricing.yaml
+   make check-pricing-freshness
+   go test ./internal/calculator ./internal/api -count=1
    ```
 
-5. Run the full test suite. `TestEmbeddedPricingMatchesCanonical` fails loud
-   if step 3 was skipped; `TestLoadCloudPricingFile_Roundtrip` fails loud if
-   the YAML is malformed.
+   `TestEmbeddedPricingMatchesCanonical` and `TestChartPricingMatchesCanonical`
+   fail loud if step 3 was skipped; `TestLoadCloudPricingFile_Roundtrip` fails
+   loud if the YAML is malformed; `make check-pricing-freshness` enforces the
+   30-day `lastVerified` window.
 
-   ```bash
-   go test ./... -count=1
-   ```
-
-6. Commit with a `chore:` prefix and a diff-summary body:
+5. Commit with a `chore:` prefix and a diff-summary body:
 
    ```
    chore: refresh cloud pricing catalog (2026-07-15)

@@ -1,0 +1,27 @@
+name: Pricing Freshness
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    # Check every Monday at 09:00 UTC so stale catalogs are caught before blocking PRs.
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+jobs:
+  pricing-freshness:
+    name: Check Cloud Pricing Freshness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Validate pricing catalog freshness and sync
+        run: make check-pricing-freshness

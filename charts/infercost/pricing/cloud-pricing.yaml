@@ -12,11 +12,11 @@
 # before making financial decisions.
 #
 # To refresh: update lastVerified and any changed inputPerMillion /
-# outputPerMillion fields. The embedded copy at
-# internal/calculator/bundled-cloud-pricing.yaml must be kept byte-identical
-# (a test enforces this) — see docs/pricing-refresh.md for the one-line sync.
+# outputPerMillion fields, then run `make sync-pricing` to update the embedded
+# binary copy and Helm chart copy (tests + CI enforce byte equality and a
+# 30-day freshness window — see docs/pricing-refresh.md).
 
-lastVerified: 2026-03-21
+lastVerified: 2026-12-17
 
 sources:
   OpenAI: https://developers.openai.com/api/docs/pricing

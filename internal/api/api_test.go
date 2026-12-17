@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/defilantech/infercost/internal/calculator"
 )
 
 const testModifiedValue = "modified"
@@ -209,8 +211,9 @@ func TestServer_Compare(t *testing.T) {
 	if body["pricingSources"] == nil {
 		t.Error("compare response missing pricingSources")
 	}
-	if body["lastVerified"] == nil {
-		t.Error("compare response missing lastVerified")
+	wantVerified := calculator.ActivePricingCatalog().LastVerified
+	if body["lastVerified"] != wantVerified {
+		t.Errorf("compare response lastVerified = %v, want %q", body["lastVerified"], wantVerified)
 	}
 }
 
