@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InferCost — On-Prem AI Inference Cost Intelligence</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/logo.svg" alt="InferCost" class="brand-logo" width="28" height="28">
+        <div>
+          <span class="brand-name">InferCost</span>
+          <span class="brand-tag">Read-Only Dashboard</span>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <span id="profile-pill" class="pill pill-muted">Loading…</span>
+        <span id="status-dot" class="status-indicator" title="API connection status">
+          <span class="dot"></span>
+          <span id="last-updated">Connecting…</span>
+        </span>
+        <button id="toggle-refresh" class="btn btn-ghost" type="button" title="Toggle 15s auto-refresh">
+          Auto: 15s
+        </button>
+        <button id="manual-refresh" class="btn btn-primary" type="button">
+          Refresh
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Dashboard sections">
+    <div class="subnav-inner">
+      <a href="#overview" class="nav-link active" data-section="overview">Overview</a>
+      <a href="#comparison" class="nav-link" data-section="comparison">Cloud Comparison &amp; Break-Even</a>
+      <a href="#models" class="nav-link" data-section="models">Models &amp; Namespaces</a>
+      <a href="#budgets" class="nav-link" data-section="budgets">Budgets</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section id="banner-area" class="banner hidden" role="status"></section>
+
+    <!-- Overview: Infrastructure Costs -->
+    <section id="overview" class="section">
+      <div class="section-header">
+        <div>
+          <h2>Infrastructure Economics</h2>
+          <p class="section-sub" id="hardware-subtitle">Waiting for CostProfile reconciliation…</p>
+        </div>
+        <div class="section-meta" id="uptime-meta"></div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid">
+        <article class="card kpi-card">
+          <div class="kpi-label">Hourly Burn Rate</div>
+          <div class="kpi-value" id="kpi-hourly">—</div>
+          <div class="kpi-sub" id="kpi-hourly-sub">Amortization + Electricity + Facility</div>
+        </article>
+        <article class="card kpi-card">
+          <div class="kpi-label">Monthly Projected</div>
+          <div class="kpi-value" id="kpi-monthly">—</div>
+          <div class="kpi-sub" id="kpi-yearly-sub">730 hrs/mo · Yearly: —</div>
+        </article>
+        <article class="card kpi-card">
+          <div class="kpi-label">GPU Power Draw</div>
+          <div class="kpi-value" id="kpi-power">—</div>
+          <div class="kpi-sub" id="kpi-power-sub">Real-time power &amp; PUE</div>
+        </article>
+        <article class="card kpi-card">
+          <div class="kpi-label">Blended Cost / 1M Tokens</div>
+          <div class="kpi-value" id="kpi-mtok">—</div>
+          <div class="kpi-sub" id="kpi-mtok-sub">Across active inference pods</div>
+        </article>
+      </div>
+
+      <div class="card breakdown-card" id="breakdown-card">
+        <div class="breakdown-head">
+          <h3>Hourly Cost Breakdown</h3>
+          <div class="breakdown-legend" id="breakdown-legend"></div>
+        </div>
+        <div class="stacked-bar" id="breakdown-bar" role="img" aria-label="Hourly cost breakdown bar"></div>
+        <div class="spec-strip" id="spec-strip"></div>
+      </div>
+    </section>
+
+    <!-- Cloud Comparison & Break-Even -->
+    <section id="comparison" class="section">
+      <div class="section-header">
+        <div>
+          <h2>Cloud Comparison</h2>
+          <p class="section-sub">What your exact token volume would cost on major cloud APIs (negative savings = cloud is cheaper).</p>
+        </div>
+        <div class="filter-group" id="provider-filters" role="group" aria-label="Filter cloud provider">
+          <button class="chip active" data-provider="all" type="button">All</button>
+          <button class="chip" data-provider="OpenAI" type="button">OpenAI</button>
+          <button class="chip" data-provider="Anthropic" type="button">Anthropic</button>
+          <button class="chip" data-provider="Google" type="button">Google</button>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Provider</th>
+                <th>Model</th>
+                <th class="num">Input / 1M</th>
+                <th class="num">Output / 1M</th>
+                <th class="num">Cloud Cost</th>
+                <th class="num">On-Prem Cost</th>
+                <th class="num">Savings</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-tbody">
+              <tr><td colspan="7" class="empty-cell">Loading cloud comparison…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-footer" id="pricing-footer"></div>
+      </div>
+
+      <div class="subsection">
+        <div class="section-header">
+          <div>
+            <h3>Break-Even Analysis</h3>
+            <p class="section-sub">Daily token volume required for on-prem hardware to beat each cloud API target.</p>
+          </div>
+        </div>
+        <div class="breakeven-grid" id="breakeven-grid">
+          <div class="card empty-card">Waiting for break-even data…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Models & Namespaces -->
+    <section id="models" class="section">
+      <div class="section-header">
+        <div>
+          <h2>Inference Models</h2>
+          <p class="section-sub">Live token throughput and unit economics scraped from llama.cpp and vLLM pods.</p>
+        </div>
+        <div class="section-meta" id="models-count"></div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Namespace</th>
+                <th>Pod</th>
+                <th class="num">Input Tokens</th>
+                <th class="num">Output Tokens</th>
+                <th class="num">Tok/s</th>
+                <th class="num">$/1M Tok</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="models-tbody">
+              <tr><td colspan="8" class="empty-cell">Loading models…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <div class="section-header">
+          <div>
+            <h3>Team Cost Attribution (by Namespace)</h3>
+            <p class="section-sub">Proportional spend allocation across Kubernetes namespaces.</p>
+          </div>
+        </div>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Namespace</th>
+                  <th>Models</th>
+                  <th class="num">Total Tokens</th>
+                  <th class="num">Estimated Cost</th>
+                  <th class="share-col">Share</th>
+                </tr>
+              </thead>
+              <tbody id="namespaces-tbody">
+                <tr><td colspan="5" class="empty-cell">Loading namespace attribution…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Token Budgets -->
+    <section id="budgets" class="section">
+      <div class="section-header">
+        <div>
+          <h2>Token Budgets</h2>
+          <p class="section-sub">Monthly spend limits and alert status from <code>TokenBudget</code> CRs.</p>
+        </div>
+        <div class="section-meta" id="budgets-count"></div>
+      </div>
+
+      <div class="budgets-grid" id="budgets-grid">
+        <div class="card empty-card">Loading budgets…</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>InferCost · Kubernetes-native AI inference cost intelligence</span>
+      <span class="footer-links">
+        <a href="/api/v1/status" target="_blank" rel="noopener">JSON API</a>
+        ·
+        <a href="/api/v1/compare" target="_blank" rel="noopener">Compare API</a>
+        ·
+        <a href="/healthz" target="_blank" rel="noopener">Health</a>
+      </span>
+    </div>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

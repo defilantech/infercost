@@ -42,9 +42,10 @@ GETTING STARTED:
 
 {{- if .Values.api.enabled }}
 
-5. Access the REST API:
+5. Open the built-in Dashboard & REST API:
    kubectl port-forward -n {{ include "infercost.namespace" . }} svc/{{ include "infercost.fullname" . }}-api {{ .Values.api.port }}:{{ .Values.api.port }}
-   curl http://localhost:{{ .Values.api.port }}/api/v1/costs/current
+   Dashboard: http://localhost:{{ .Values.api.port }}
+   REST API:  http://localhost:{{ .Values.api.port }}/api/v1/costs/current
 {{- end }}
 
 {{- if .Values.metrics.enabled }}
