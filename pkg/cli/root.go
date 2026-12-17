@@ -22,7 +22,6 @@ with LLMKube, llama.cpp, and vLLM.`,
 	cmd.AddCommand(NewStatusCommand())
 	cmd.AddCommand(NewCompareCommand())
 	cmd.AddCommand(NewBudgetCommand())
-	cmd.AddCommand(NewUsersCommand())
 	cmd.AddCommand(NewExportCommand())
 	cmd.AddCommand(NewVersionCommand())
 
