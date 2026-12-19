@@ -20,6 +20,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+const (
+	// ConditionPowerHeadroomLow is set when whole-node power draw reaches or
+	// exceeds the configured fraction of the facility's committed power
+	// allocation.
+	ConditionPowerHeadroomLow = "PowerHeadroomLow"
+)
+
 // HardwareSpec declares the GPU hardware economics for a node or pool.
 type HardwareSpec struct {
 	// gpuModel is the GPU model name (e.g. "NVIDIA GeForce RTX 5060 Ti", "NVIDIA H100 SXM5").
@@ -93,7 +100,46 @@ type FacilitySpec struct {
 	// +kubebuilder:validation:Maximum=1
 	// +optional
 	Share *float64 `json:"share,omitempty"`
+
+	// committedKW is the committed power allocation for this facility, in
+	// kilowatts. Nil means "no committed allocation" and suppresses headroom
+	// reporting.
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:ExclusiveMinimum=true
+	// +optional
+	CommittedKW *float64 `json:"committedKW,omitempty"`
+
+	// nodePowerSource configures where whole-node power draw is scraped from
+	// (e.g. a BMC exporter). Nil means node power is not configured.
+	// +optional
+	NodePowerSource *NodePowerSource `json:"nodePowerSource,omitempty"`
+
+	// headroomThresholdPercent is the fraction of committedKW (0-1) at or above
+	// which whole-node power draw raises the PowerHeadroomLow condition
+	// (e.g. 0.8 warns once draw reaches 80% of the committed allocation).
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=1
+	// +optional
+	HeadroomThresholdPercent *float64 `json:"headroomThresholdPercent,omitempty"`
 }
+
+// NodePowerSource configures scraping of whole-node power draw, used to
+// compute power headroom against the facility's committed allocation.
+type NodePowerSource struct {
+	// endpoint is the URL to scrape node power from (e.g. "http://bmc:9100").
+	// Empty string means not configured.
+	// +optional
+	Endpoint string `json:"endpoint,omitempty"`
+
+	// metricName is the Prometheus metric name for node power draw. Empty
+	// means use the package default (DefaultNodePowerMetricName).
+	// +optional
+	MetricName string `json:"metricName,omitempty"`
+}
+
+// DefaultNodePowerMetricName is the default Prometheus metric name used for
+// whole-node power draw when NodePowerSource.MetricName is unset.
+const DefaultNodePowerMetricName = "node_power_watts"
 
 // MonthlyUSD is the facility charges this profile carries per month: the
 // recurring charges summed, times share (1 when unset). A nil facility is 0.
@@ -204,6 +250,22 @@ type CostProfileStatus struct {
 	// currentPowerDrawWatts is the real-time total GPU power draw from DCGM.
 	// +optional
 	CurrentPowerDrawWatts float64 `json:"currentPowerDrawWatts,omitempty"`
+
+	// nodePowerDrawWatts is the real-time whole-node power draw from the
+	// configured node power source.
+	// +optional
+	NodePowerDrawWatts float64 `json:"nodePowerDrawWatts,omitempty"`
+
+	// powerHeadroomKW is the remaining power headroom against the committed
+	// allocation, in kilowatts. Nil means "no headroom reported" (no
+	// committed allocation or no node power source), distinct from 0.
+	// +optional
+	PowerHeadroomKW *float64 `json:"powerHeadroomKW,omitempty"`
+
+	// committedKW echoes the facility's committed power allocation, in
+	// kilowatts, that headroom is computed against.
+	// +optional
+	CommittedKW *float64 `json:"committedKW,omitempty"`
 
 	// lastUpdated is the timestamp of the last cost computation.
 	// +optional
