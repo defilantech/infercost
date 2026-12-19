@@ -187,6 +187,28 @@ var (
 		},
 		[]string{"cost_profile", "provider", "cloud_model"},
 	)
+
+	// NodePowerDrawWatts is the whole-node power draw from the configured
+	// node-level power source.
+	NodePowerDrawWatts = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: "infercost",
+			Name:      "node_power_draw_watts",
+			Help:      "Whole-node power draw in watts from the configured node-level power source.",
+		},
+		[]string{"cost_profile", "node"},
+	)
+
+	// PowerHeadroomKW is the remaining power headroom against the facility
+	// committed allocation.
+	PowerHeadroomKW = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: "infercost",
+			Name:      "power_headroom_kw",
+			Help:      "Remaining power headroom in kW against the facility committed allocation.",
+		},
+		[]string{"cost_profile", "node"},
+	)
 )
 
 func init() {
@@ -209,5 +231,7 @@ func init() {
 		BudgetUtilizationPercent,
 		BreakEvenTokensPerDay,
 		PercentOfBreakEven,
+		NodePowerDrawWatts,
+		PowerHeadroomKW,
 	)
 }
