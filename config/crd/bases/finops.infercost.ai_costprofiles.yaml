@@ -125,6 +125,38 @@ spec:
                   facility declares fixed recurring facility costs (colocation space,
                   flat-rate power, connectivity) that do not depend on power draw.
                 properties:
+                  committedKW:
+                    description: |-
+                      committedKW is the committed power allocation for this facility, in
+                      kilowatts. Nil means "no committed allocation" and suppresses headroom
+                      reporting.
+                    exclusiveMinimum: true
+                    minimum: 0
+                    type: number
+                  headroomThresholdPercent:
+                    description: |-
+                      headroomThresholdPercent is the fraction of committedKW (0-1) at or above
+                      which whole-node power draw raises the PowerHeadroomLow condition
+                      (e.g. 0.8 warns once draw reaches 80% of the committed allocation).
+                    maximum: 1
+                    minimum: 0
+                    type: number
+                  nodePowerSource:
+                    description: |-
+                      nodePowerSource configures where whole-node power draw is scraped from
+                      (e.g. a BMC exporter). Nil means node power is not configured.
+                    properties:
+                      endpoint:
+                        description: |-
+                          endpoint is the URL to scrape node power from (e.g. "http://bmc:9100").
+                          Empty string means not configured.
+                        type: string
+                      metricName:
+                        description: |-
+                          metricName is the Prometheus metric name for node power draw. Empty
+                          means use the package default (DefaultNodePowerMetricName).
+                        type: string
+                    type: object
                   recurring:
                     description: recurring lists the facility's fixed monthly charges.
                     items:
@@ -226,6 +258,11 @@ spec:
                 description: amortizationRatePerHour is the hardware amortization
                   component of hourly cost.
                 type: number
+              committedKW:
+                description: |-
+                  committedKW echoes the facility's committed power allocation, in
+                  kilowatts, that headroom is computed against.
+                type: number
               conditions:
                 description: conditions represent the current state of the CostProfile.
                 items:
@@ -308,6 +345,17 @@ spec:
                 description: lastUpdated is the timestamp of the last cost computation.
                 format: date-time
                 type: string
+              nodePowerDrawWatts:
+                description: |-
+                  nodePowerDrawWatts is the real-time whole-node power draw from the
+                  configured node power source.
+                type: number
+              powerHeadroomKW:
+                description: |-
+                  powerHeadroomKW is the remaining power headroom against the committed
+                  allocation, in kilowatts. Nil means "no headroom reported" (no
+                  committed allocation or no node power source), distinct from 0.
+                type: number
             type: object
         required:
         - spec
