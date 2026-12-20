@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.8.0](https://github.com/defilantech/infercost/compare/v0.7.0...v0.8.0) (2026-12-20)
+
+
+### Features
+
+* **api:** add power headroom types to CostProfile API ([#127](https://github.com/defilantech/infercost/issues/127)) ([aa03117](https://github.com/defilantech/infercost/commit/aa03117ef3502f31173d9c68fa8872813b192cab))
+* **controller:** compute node power headroom against facility committed kW ([#131](https://github.com/defilantech/infercost/issues/131)) ([d40fcd3](https://github.com/defilantech/infercost/commit/d40fcd34afc4e320ba2facd0386ec03fc8004a04))
+* **metrics:** add node power draw and headroom gauges ([#129](https://github.com/defilantech/infercost/issues/129)) ([e61f446](https://github.com/defilantech/infercost/commit/e61f44627372be9c007cd63afedabcafa24e4deb))
+* **scraper:** add node-level power scraper ([#128](https://github.com/defilantech/infercost/issues/128)) ([56a3daa](https://github.com/defilantech/infercost/commit/56a3daa2b61bacc6cbe217f8f592368d86a77ee1))
+
+
+### Bug Fixes
+
+* **controller:** drop constant condType param from findCondition test helper ([#134](https://github.com/defilantech/infercost/issues/134)) ([51056aa](https://github.com/defilantech/infercost/commit/51056aa64e00c0b84dd7032f59ac506c39c807ea))
+
+
+### Documentation
+
+* **readme:** document facility power headroom ([#133](https://github.com/defilantech/infercost/issues/133)) ([e460043](https://github.com/defilantech/infercost/commit/e4600436c43e70c75af38ec482c07c0fa81ff4db))
+* **repo:** add AGENTS.md and PR conventions check workflow ([#132](https://github.com/defilantech/infercost/issues/132)) ([8e00e0e](https://github.com/defilantech/infercost/commit/8e00e0ea11a96a43bfd409c6f0718c22357e3122))
+
 ## [0.7.0](https://github.com/defilantech/infercost/compare/v0.6.0...v0.7.0) (2026-12-17)
 
 
