@@ -31,7 +31,6 @@ go.work
 
 # AI coding assistant config (keep locally, don't publish)
 CLAUDE.md
-AGENTS.md
 .claude/
 .impeccable.md
 
