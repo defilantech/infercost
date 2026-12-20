@@ -87,9 +87,9 @@ func headroomProfile(nodeSource *finopsv1alpha1.NodePowerSource) *finopsv1alpha1
 	}
 }
 
-func findCondition(conditions []metav1.Condition, condType string) *metav1.Condition {
+func findCondition(conditions []metav1.Condition) *metav1.Condition {
 	for i := range conditions {
-		if conditions[i].Type == condType {
+		if conditions[i].Type == ConditionPowerHeadroomLow {
 			return &conditions[i]
 		}
 	}
@@ -194,7 +194,7 @@ var _ = It("TestReconcile_PowerHeadroomComputed", func() {
 	Expect(updated.Status.CommittedKW).NotTo(BeNil())
 	Expect(*updated.Status.CommittedKW).To(BeNumerically("==", 10))
 
-	cond := findCondition(updated.Status.Conditions, ConditionPowerHeadroomLow)
+	cond := findCondition(updated.Status.Conditions)
 	Expect(cond).NotTo(BeNil())
 	Expect(cond.Status).To(Equal(metav1.ConditionTrue))
 	Expect(cond.Reason).To(Equal("HeadroomLow"))
@@ -226,7 +226,7 @@ var _ = It("TestReconcile_PowerHeadroomNilWithoutNodeSource", func() {
 
 	Expect(updated.Status.PowerHeadroomKW).To(BeNil())
 	Expect(updated.Status.NodePowerDrawWatts).To(BeZero())
-	Expect(findCondition(updated.Status.Conditions, ConditionPowerHeadroomLow)).To(BeNil())
+	Expect(findCondition(updated.Status.Conditions)).To(BeNil())
 })
 
 var _ = It("TestReconcile_PowerHeadroomLowClearedBelowThreshold", func() {
@@ -253,7 +253,7 @@ var _ = It("TestReconcile_PowerHeadroomLowClearedBelowThreshold", func() {
 	Expect(updated.Status.PowerHeadroomKW).NotTo(BeNil())
 	Expect(*updated.Status.PowerHeadroomKW).To(BeNumerically("~", 5, 1e-9)) // 10 kW - 5 kW
 
-	cond := findCondition(updated.Status.Conditions, ConditionPowerHeadroomLow)
+	cond := findCondition(updated.Status.Conditions)
 	Expect(cond).NotTo(BeNil())
 	Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 	Expect(cond.Reason).To(Equal("HeadroomOK"))
@@ -284,7 +284,7 @@ var _ = It("TestReconcile_PowerHeadroomCustomThreshold", func() {
 	updated := &finopsv1alpha1.CostProfile{}
 	Expect(k8sClient.Get(ctx, types.NamespacedName{Name: profile.Name, Namespace: "default"}, updated)).To(Succeed())
 
-	cond := findCondition(updated.Status.Conditions, ConditionPowerHeadroomLow)
+	cond := findCondition(updated.Status.Conditions)
 	Expect(cond).NotTo(BeNil())
 	Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 	Expect(cond.Reason).To(Equal("HeadroomOK"))
