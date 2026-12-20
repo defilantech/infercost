@@ -171,6 +171,24 @@ kubectl create configmap infercost-dashboard \
 kubectl label configmap infercost-dashboard grafana_dashboard=1 -n monitoring
 ```
 
+## Facility power headroom
+
+CostProfiles can track how much of a facility's committed power allocation is still free. Set `spec.facility.committedKW` (optional, kilowatts) to declare the committed allocation; when it is omitted or nil there is no committed allocation and headroom reporting is suppressed entirely.
+
+```yaml
+spec:
+  facility:
+    committedKW: 30
+    nodePowerSource:
+      endpoint: "http://bmc-exporter.monitoring:9100"
+      metricName: "redfish_node_power_watts"  # any single power metric works
+    headroomThresholdPercent: 0.8
+```
+
+- `nodePowerSource.endpoint` is where whole-node power draw is scraped from; `metricName` is optional and defaults to `node_power_watts`. Example metric names across BMC/IPMI/Redfish/PDU exporters: `dcgm_power_usage_watts`, `ipmi_sensor_power_watts`, `redfish_node_power_watts`, `pdu_outlet_power_watts`.
+- `headroomThresholdPercent` (0–1) defaults to `0.8` when `committedKW` is set but the threshold is unset. Once whole-node draw reaches `threshold × committedKW`, the `PowerHeadroomLow` condition is raised on the CostProfile (and clears when draw falls back below it).
+- With no `nodePowerSource` configured, no headroom is reported: `status.powerHeadroomKW` stays null.
+
 ## Architecture
 
 InferCost runs as a single controller pod. It reads from data sources you already have, computes costs, and writes results to multiple output channels.
