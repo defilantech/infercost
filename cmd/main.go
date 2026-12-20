@@ -71,6 +71,8 @@ func main() {
 	var enableHTTP2 bool
 	var dcgmEndpoint string
 	var metalEndpoint string
+	var nodePowerEndpoint string
+	var nodePowerMetricName string
 	var apiAddr string
 	var pricingFile string
 	var dataDir string
@@ -92,6 +94,10 @@ func main() {
 			"(e.g. http://my-mac.local:9090/metrics). Required for real-time $/MTok on M-series Macs; "+
 			"NVIDIA hosts continue to use --dcgm-endpoint. If both are set, CostProfiles "+
 			"with Apple gpuModel use Metal and others use DCGM.")
+	flag.StringVar(&nodePowerEndpoint, "node-power-endpoint", "",
+		"default node-level power exporter endpoint (empty disables)")
+	flag.StringVar(&nodePowerMetricName, "node-power-metric-name", "",
+		"node power metric name (defaults to scraper.DefaultNodePowerMetric)")
 	flag.StringVar(&pricingFile, "pricing-file", "",
 		"Path to a cloud-pricing.yaml override (same schema as config/pricing/cloud-pricing.yaml). "+
 			"If empty, the embedded default pricing catalog is used. Typical Helm value: mount a "+
@@ -256,13 +262,15 @@ func main() {
 	}()
 
 	if err := (&controller.CostProfileReconciler{
-		Client:        mgr.GetClient(),
-		Scheme:        mgr.GetScheme(),
-		ScrapeClient:  scrapeClient,
-		DCGMEndpoint:  dcgmEndpoint,
-		MetalEndpoint: metalEndpoint,
-		APIStore:      apiStore,
-		Sampler:       powerSampler,
+		Client:              mgr.GetClient(),
+		Scheme:              mgr.GetScheme(),
+		ScrapeClient:        scrapeClient,
+		DCGMEndpoint:        dcgmEndpoint,
+		MetalEndpoint:       metalEndpoint,
+		NodePowerEndpoint:   nodePowerEndpoint,
+		NodePowerMetricName: nodePowerMetricName,
+		APIStore:            apiStore,
+		Sampler:             powerSampler,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "CostProfile")
 		os.Exit(1)
