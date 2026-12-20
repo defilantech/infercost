@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -76,20 +77,44 @@ const (
 	ReasonMetalSamplerOff    = "MetalSamplerOff"
 )
 
+// Node power headroom reporting on CostProfile.status.conditions. Whole-node
+// power draw (from a BMC/node exporter) is compared against the facility's
+// committed allocation to answer "how much power headroom is left before we
+// breach the contract?".
+const (
+	// ConditionPowerHeadroomLow reports whether whole-node power draw has
+	// reached the headroom threshold (default 80%) of the facility's
+	// committedKW allocation. Only set when both a node power source and a
+	// committed allocation are configured.
+	ConditionPowerHeadroomLow = "PowerHeadroomLow"
+
+	// DefaultHeadroomThresholdPercent is the fraction of committedKW at or
+	// above which ConditionPowerHeadroomLow is raised when the CostProfile
+	// doesn't declare Facility.HeadroomThresholdPercent.
+	DefaultHeadroomThresholdPercent = 0.8
+)
+
 // CostProfileReconciler reconciles a CostProfile object.
 type CostProfileReconciler struct {
 	client.Client
-	Scheme        *runtime.Scheme
-	ScrapeClient  *scraper.Client
-	DCGMEndpoint  string // DCGM exporter service URL (NVIDIA path)
-	MetalEndpoint string // LLMKube Metal Agent /metrics URL (Apple Silicon path)
-	APIStore      *internalapi.Store
+	Scheme              *runtime.Scheme
+	ScrapeClient        *scraper.Client
+	DCGMEndpoint        string // DCGM exporter service URL (NVIDIA path)
+	MetalEndpoint       string // LLMKube Metal Agent /metrics URL (Apple Silicon path)
+	NodePowerEndpoint   string // default node-level power exporter endpoint (empty disables)
+	NodePowerMetricName string // node power metric name (defaults to scraper.DefaultNodePowerMetric)
+	APIStore            *internalapi.Store
 
 	// Sampler records per-tick GPU power draw so UsageReports can answer
 	// "what fraction of this period was the GPU actually working?". Shared
 	// with the UsageReport reconciler; both are constructed with the same
 	// *Sampler instance in cmd/main.go.
 	Sampler *utilization.Sampler
+
+	// HTTPClient is an optional transport override for scrape clients built
+	// by readNodePower (e.g. tests pointing at an httptest server). Nil uses
+	// the default transport.
+	HTTPClient http.RoundTripper
 
 	// tokenSnapshots tracks previous token readings for rate computation.
 	tokenSnapshots map[string]calculator.TokenSnapshot
@@ -134,6 +159,52 @@ func (r *CostProfileReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	// real-time load or a flat TDP estimate.
 	totalPowerW, powerCondition := r.readPower(ctx, profile)
 
+	// 2b. Whole-node power headroom. Node power is independent of the GPU
+	// power path above: it reads the facility's contracted allocation
+	// against the node's actual draw (e.g. from a BMC exporter). When no
+	// node power source is configured we deliberately leave PowerHeadroomKW
+	// nil rather than guessing from GPU-only numbers.
+	node := profile.Spec.NodeSelector["kubernetes.io/hostname"]
+	if node == "" {
+		node = "unknown"
+	}
+	nodeWatts, nodeOK, _ := r.readNodePower(ctx, &profile)
+	if nodeOK {
+		profile.Status.NodePowerDrawWatts = nodeWatts
+		infercostmetrics.NodePowerDrawWatts.WithLabelValues(profile.Name, node).Set(nodeWatts)
+
+		var committedKW *float64
+		if profile.Spec.Facility != nil {
+			committedKW = profile.Spec.Facility.CommittedKW
+		}
+		if committedKW != nil {
+			headroomKW := *committedKW - nodeWatts/1000
+			profile.Status.PowerHeadroomKW = &headroomKW
+			profile.Status.CommittedKW = committedKW
+			infercostmetrics.PowerHeadroomKW.WithLabelValues(profile.Name, node).Set(headroomKW)
+
+			threshold := DefaultHeadroomThresholdPercent
+			if profile.Spec.Facility != nil && profile.Spec.Facility.HeadroomThresholdPercent != nil {
+				threshold = *profile.Spec.Facility.HeadroomThresholdPercent
+			}
+			low := nodeWatts/1000 >= threshold*(*committedKW)
+			headroomStatus := metav1.ConditionFalse
+			headroomReason := "HeadroomOK"
+			headroomMessage := fmt.Sprintf("node draw %.1f W is below %.0f%% of committed %.1f kW", nodeWatts, threshold*100, *committedKW)
+			if low {
+				headroomStatus = metav1.ConditionTrue
+				headroomReason = "HeadroomLow"
+				headroomMessage = fmt.Sprintf("node draw %.1f W is at or above %.0f%% of committed %.1f kW", nodeWatts, threshold*100, *committedKW)
+			}
+			meta.SetStatusCondition(&profile.Status.Conditions, metav1.Condition{
+				Type:    ConditionPowerHeadroomLow,
+				Status:  headroomStatus,
+				Reason:  headroomReason,
+				Message: headroomMessage,
+			})
+		}
+	}
+
 	// 2a. Record the sample for utilization accounting. Computes the active
 	// threshold from spec with a sensible default when the operator hasn't
 	// declared one.
@@ -149,10 +220,6 @@ func (r *CostProfileReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	amort, elec, facility, total := calculator.ComputeHourlyCost(hw, totalPowerW)
 
 	// 4. Update Prometheus metrics for infrastructure costs.
-	node := profile.Spec.NodeSelector["kubernetes.io/hostname"]
-	if node == "" {
-		node = "unknown"
-	}
 	infercostmetrics.HourlyCostUSD.WithLabelValues(
 		profile.Name, node, profile.Spec.Hardware.GPUModel,
 	).Set(total)
@@ -524,6 +591,47 @@ func (r *CostProfileReconciler) readMetalPower(ctx context.Context, profile fino
 		Status:  metav1.ConditionTrue,
 		Reason:  ReasonMetalHealthy,
 		Message: fmt.Sprintf("Metal agent healthy at %s (%.1fW combined; gpu=%.1f cpu=%.1f ane=%.1f).", r.MetalEndpoint, reading.CombinedW, reading.GPUW, reading.CPUW, reading.ANEW),
+	}
+}
+
+// readNodePower returns the whole-node power draw in watts for the profile,
+// whether a node power source is configured at all, and a condition describing
+// the scrape outcome (nil when nothing is configured). Resolution order:
+// profile-level Facility.NodePowerSource wins over the operator's
+// --node-power-endpoint default; an empty metric name at either level falls
+// back to scraper.DefaultNodePowerMetric.
+func (r *CostProfileReconciler) readNodePower(ctx context.Context, profile *finopsv1alpha1.CostProfile) (float64, bool, *metav1.Condition) {
+	endpoint := r.NodePowerEndpoint
+	metricName := r.NodePowerMetricName
+	if profile.Spec.Facility != nil {
+		if src := profile.Spec.Facility.NodePowerSource; src != nil && src.Endpoint != "" {
+			endpoint = src.Endpoint
+			metricName = src.MetricName
+		}
+	}
+	if endpoint == "" {
+		return 0, false, nil
+	}
+	if metricName == "" {
+		metricName = scraper.DefaultNodePowerMetric
+	}
+
+	scrapeClient := scraper.NewClientFromTransport(10*time.Second, r.HTTPClient)
+	watts, err := scraper.ScrapeNodePower(ctx, scrapeClient, endpoint, metricName)
+	if err != nil {
+		return 0, true, &metav1.Condition{
+			Type:    ConditionPowerHeadroomLow,
+			Status:  metav1.ConditionFalse,
+			Reason:  "NodePowerUnreachable",
+			Message: fmt.Sprintf("node power scrape failed for %s: %v", endpoint, err),
+		}
+	}
+
+	return watts, true, &metav1.Condition{
+		Type:    ConditionPowerHeadroomLow,
+		Status:  metav1.ConditionTrue,
+		Reason:  "NodePowerOK",
+		Message: fmt.Sprintf("node power draw %.1f W at %s", watts, endpoint),
 	}
 }
 
