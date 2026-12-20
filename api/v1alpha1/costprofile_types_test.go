@@ -170,3 +170,125 @@ func TestCostProfileStatusDeepCopyRoundTrip(t *testing.T) {
 		t.Errorf("copy CommittedKW mutated to %v via original", *copied.CommittedKW)
 	}
 }
+
+func TestLiteLLMScraperSpecJSONRoundTrip(t *testing.T) {
+	bearerRef := "litellm-bearer-token"
+	original := CostProfileSpec{
+		Hardware: HardwareSpec{
+			GPUModel:          "NVIDIA GeForce RTX 5060 Ti",
+			GPUCount:          2,
+			PurchasePriceUSD:  1000,
+			AmortizationYears: 3,
+		},
+		Electricity: ElectricitySpec{RatePerKWh: 0.12},
+		LiteLLM: &LiteLLMScraperSpec{
+			Enabled:              true,
+			Endpoint:             "http://litellm:4000",
+			BearerTokenSecretRef: &bearerRef,
+		},
+	}
+
+	data, err := json.Marshal(original)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	for _, key := range []string{"litellm", "enabled", "endpoint", "bearerTokenSecretRef"} {
+		if !strings.Contains(string(data), `"`+key+`"`) {
+			t.Errorf("marshaled JSON missing key %q: %s", key, data)
+		}
+	}
+
+	var decoded CostProfileSpec
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if decoded.LiteLLM == nil {
+		t.Fatalf("round-tripped LiteLLM = nil, want non-nil")
+	}
+	if !decoded.LiteLLM.Enabled {
+		t.Errorf("round-tripped LiteLLM.Enabled = false, want true")
+	}
+	if decoded.LiteLLM.Endpoint != "http://litellm:4000" {
+		t.Errorf("round-tripped LiteLLM.Endpoint = %q, want %q", decoded.LiteLLM.Endpoint, "http://litellm:4000")
+	}
+	if decoded.LiteLLM.BearerTokenSecretRef == nil || *decoded.LiteLLM.BearerTokenSecretRef != bearerRef {
+		t.Errorf("round-tripped LiteLLM.BearerTokenSecretRef = %v, want %q", decoded.LiteLLM.BearerTokenSecretRef, bearerRef)
+	}
+
+	// Nil LiteLLM (the zero-credential default) must omit the "litellm"
+	// key entirely via omitempty.
+	nilSpec := CostProfileSpec{
+		Hardware:    original.Hardware,
+		Electricity: original.Electricity,
+	}
+	nilData, err := json.Marshal(nilSpec)
+	if err != nil {
+		t.Fatalf("marshal nil LiteLLM: %v", err)
+	}
+	if strings.Contains(string(nilData), `"litellm"`) {
+		t.Errorf("nil-LiteLLM JSON unexpectedly contains key %q: %s", "litellm", nilData)
+	}
+}
+
+func TestLiteLLMScraperSpecDeepCopyRoundTrip(t *testing.T) {
+	bearerRef := "litellm-bearer-token"
+	original := CostProfileSpec{
+		Hardware: HardwareSpec{
+			GPUModel:          "NVIDIA GeForce RTX 5060 Ti",
+			GPUCount:          2,
+			PurchasePriceUSD:  1000,
+			AmortizationYears: 3,
+		},
+		Electricity: ElectricitySpec{RatePerKWh: 0.12},
+		LiteLLM: &LiteLLMScraperSpec{
+			Enabled:              true,
+			Endpoint:             "http://litellm:4000",
+			BearerTokenSecretRef: &bearerRef,
+		},
+	}
+
+	copied := original.DeepCopy()
+
+	if copied.LiteLLM == nil {
+		t.Fatalf("copied LiteLLM = nil, want non-nil")
+	}
+	if !copied.LiteLLM.Enabled {
+		t.Errorf("copied LiteLLM.Enabled = false, want true")
+	}
+	if copied.LiteLLM.Endpoint != "http://litellm:4000" {
+		t.Errorf("copied LiteLLM.Endpoint = %q, want %q", copied.LiteLLM.Endpoint, "http://litellm:4000")
+	}
+	if copied.LiteLLM.BearerTokenSecretRef == nil || *copied.LiteLLM.BearerTokenSecretRef != bearerRef {
+		t.Fatalf("copied LiteLLM.BearerTokenSecretRef = %v, want %q", copied.LiteLLM.BearerTokenSecretRef, bearerRef)
+	}
+	if copied.LiteLLM == original.LiteLLM {
+		t.Errorf("LiteLLM pointer is shared between original and copy")
+	}
+	if copied.LiteLLM.BearerTokenSecretRef == original.LiteLLM.BearerTokenSecretRef {
+		t.Errorf("BearerTokenSecretRef pointer is shared between original and copy")
+	}
+
+	// Mutating the original's pointed-to values must not change the copy.
+	*original.LiteLLM.BearerTokenSecretRef = "mutated"
+	original.LiteLLM.Endpoint = "http://mutated:4000"
+	original.LiteLLM.Enabled = false
+
+	if *copied.LiteLLM.BearerTokenSecretRef != "litellm-bearer-token" {
+		t.Errorf("copy BearerTokenSecretRef mutated to %q via original", *copied.LiteLLM.BearerTokenSecretRef)
+	}
+	if copied.LiteLLM.Endpoint != "http://litellm:4000" {
+		t.Errorf("copy LiteLLM.Endpoint mutated to %q via original", copied.LiteLLM.Endpoint)
+	}
+	if !copied.LiteLLM.Enabled {
+		t.Errorf("copy LiteLLM.Enabled mutated to false via original")
+	}
+
+	// A nil LiteLLM (zero-credential default) must stay nil through DeepCopy.
+	nilSpec := CostProfileSpec{
+		Hardware:    original.Hardware,
+		Electricity: original.Electricity,
+	}
+	if nilSpec.DeepCopy().LiteLLM != nil {
+		t.Errorf("nil-LiteLLM spec deep-copied to non-nil LiteLLM")
+	}
+}

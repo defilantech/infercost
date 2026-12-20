@@ -196,6 +196,28 @@ type CloudComparisonSpec struct {
 	Targets []CloudTarget `json:"targets,omitempty"`
 }
 
+// LiteLLMScraperSpec configures scraping of inference metrics from a
+// LiteLLM proxy endpoint. Zero-credential default: when LiteLLM is nil on
+// CostProfileSpec, the LiteLLM scraper is disabled and no credentials are
+// required.
+type LiteLLMScraperSpec struct {
+	// enabled turns on LiteLLM metric scraping for workloads covered by
+	// this cost profile.
+	// +optional
+	Enabled bool `json:"enabled,omitempty"`
+
+	// endpoint is the base URL of the LiteLLM proxy to scrape (e.g.
+	// "http://litellm:4000").
+	// +optional
+	Endpoint string `json:"endpoint,omitempty"`
+
+	// bearerTokenSecretRef is the name of a Secret containing the bearer
+	// token used to authenticate against the LiteLLM proxy. Nil means no
+	// authentication.
+	// +optional
+	BearerTokenSecretRef *string `json:"bearerTokenSecretRef,omitempty"`
+}
+
 // CostProfileSpec defines the hardware economics for computing inference costs.
 type CostProfileSpec struct {
 	// hardware declares GPU hardware cost parameters.
@@ -225,6 +247,12 @@ type CostProfileSpec struct {
 	// flat-rate power, connectivity) that do not depend on power draw.
 	// +optional
 	Facility *FacilitySpec `json:"facility,omitempty"`
+
+	// litellm configures scraping of inference metrics from a LiteLLM
+	// proxy. Nil means the LiteLLM scraper is disabled and no credentials
+	// are required (zero-credential default).
+	// +optional
+	LiteLLM *LiteLLMScraperSpec `json:"litellm,omitempty"`
 }
 
 // CostProfileStatus defines the computed state of a CostProfile.
