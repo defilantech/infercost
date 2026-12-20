@@ -259,6 +259,38 @@ var _ = It("TestReconcile_PowerHeadroomLowClearedBelowThreshold", func() {
 	Expect(cond.Reason).To(Equal("HeadroomOK"))
 })
 
+var _ = It("TestReconcile_PowerHeadroomCustomThreshold", func() {
+
+	// Draw of 8500 W against 10 kW committed is above the default 80%
+	// threshold, but the profile overrides HeadroomThresholdPercent to 0.95:
+	// the headroom condition must be False/HeadroomOK because the custom
+	// threshold wins over the default.
+	server := newNodePowerServer(8500)
+	DeferCleanup(server.Close)
+	profile := headroomProfile(&finopsv1alpha1.NodePowerSource{Endpoint: server.URL})
+	customThreshold := 0.95
+	profile.Spec.Facility.HeadroomThresholdPercent = &customThreshold
+	Expect(k8sClient.Create(ctx, profile)).To(Succeed())
+	DeferCleanup(func() { Expect(k8sClient.Delete(ctx, profile)).To(Succeed()) })
+
+	r := &CostProfileReconciler{
+		Client:       k8sClient,
+		Scheme:       k8sClient.Scheme(),
+		ScrapeClient: scraper.NewClient(5 * time.Second),
+	}
+	_, err := r.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: profile.Name, Namespace: "default"}})
+	Expect(err).NotTo(HaveOccurred())
+
+	updated := &finopsv1alpha1.CostProfile{}
+	Expect(k8sClient.Get(ctx, types.NamespacedName{Name: profile.Name, Namespace: "default"}, updated)).To(Succeed())
+
+	cond := findCondition(updated.Status.Conditions, ConditionPowerHeadroomLow)
+	Expect(cond).NotTo(BeNil())
+	Expect(cond.Status).To(Equal(metav1.ConditionFalse))
+	Expect(cond.Reason).To(Equal("HeadroomOK"))
+	Expect(cond.Message).To(ContainSubstring("95%"))
+})
+
 var _ = Describe("CostProfile Controller", func() {
 	Context("When reconciling a resource", func() {
 		const resourceName = "test-costprofile"
