@@ -1,0 +1,52 @@
+name: PR Check
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-conventions:
+    name: PR title & description
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.user.login != 'github-actions[bot]' &&
+      github.event.pull_request.user.login != 'release-please[bot]'
+    steps:
+      - name: Validate conventional PR title and template sections
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          title = (os.environ.get("PR_TITLE") or "").strip()
+          body = (os.environ.get("PR_BODY") or "").strip()
+          errors = []
+
+          if not re.match(r"^(feat|fix|docs|chore|test|refactor|perf|ci|build)(\([^)]+\))?!?: .+", title):
+              errors.append(
+                  f"PR title must use a conventional commit prefix (e.g. 'feat(controller): ...'), got: {title!r}"
+              )
+
+          # Strip HTML template comments before checking section content.
+          cleaned = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+
+          for heading in ("What", "Why", "How"):
+              m = re.search(rf"(?im)^##\s+{heading}\b[^\n]*\n(.*?)(?=^##\s+|\Z)", cleaned, flags=re.DOTALL)
+              if not m or len(m.group(1).strip()) < 10:
+                  errors.append(
+                      f"PR description must include a non-empty '## {heading}' section (see .github/PULL_REQUEST_TEMPLATE.md)"
+                  )
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}", file=sys.stderr)
+              sys.exit(1)
+
+          print("PR title and description follow repository conventions.")
+          PY
